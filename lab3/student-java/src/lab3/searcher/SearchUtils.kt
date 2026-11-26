@@ -5,19 +5,21 @@ import java.util.PriorityQueue
 import kotlin.time.Duration.Companion.hours
 
 object SearchUtils {
-    val routeComparator: Comparator<FlightChain> = Comparator
-        .comparing<FlightChain, _> { it.price }
-        .thenComparing { it.time }
-        .thenComparing {
-            it.flights.getOrNull(0)?.id ?: 0
-        }
-        .thenComparing {
-            it.flights.getOrNull(1)?.id ?: 0
-        }
-        .thenComparing {
-            it.flights.getOrNull(2)?.id ?: 0
-        }
-
+    val routeComparator: Comparator<FlightChain> = Comparator<FlightChain> { a, b ->
+        var c = a.price.compareTo(b.price)
+        if (c != 0) return@Comparator c
+        c = a.time.compareTo(b.time)
+        if (c != 0) return@Comparator c
+        c = (a.flights.getOrNull(0)?.id ?: 0)
+            .compareTo((b.flights.getOrNull(0)?.id ?: 0))
+        if (c != 0) return@Comparator c
+        c = (a.flights.getOrNull(1)?.id ?: 0)
+            .compareTo((b.flights.getOrNull(1)?.id ?: 0))
+        if (c != 0) return@Comparator c
+        c = (a.flights.getOrNull(2)?.id ?: 0)
+            .compareTo((b.flights.getOrNull(2)?.id ?: 0))
+        return@Comparator c
+    }
 
     fun resultsPriorityQueue(): PriorityQueue<FlightChain> {
         return PriorityQueue(routeComparator.reversed())

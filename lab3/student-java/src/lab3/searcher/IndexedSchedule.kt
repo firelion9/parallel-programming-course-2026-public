@@ -5,36 +5,56 @@ import lab3.Schedule
 class IndexedSchedule(
     val schedule: Schedule,
 ) {
-    private val timeOrdered: Array<IntArray>
-    private val lightFlights: Array<Array<LightFlight>>
+    private val lightFlights: Array<LightFlight>
+    private val fromDeps: Array<IntArray>
+    private val fromFlightsDepOrdered: Array<Array<LightFlight>>
+
+    private val fromToDeps: Array<Array<IntArray>>
+    private val fromToFlightsDepOrdered: Array<Array<Array<LightFlight>>>
     private val deps: IntArray
 
     init {
-        val timeOrdered = Array<MutableList<Pair<Int, Int>>>(schedule.nAirports) { mutableListOf() }
-        for (flightId in 0 until schedule.nFlights) {
-            val from = schedule.from(flightId)
-            val dep = schedule.dep(flightId)
-            timeOrdered[from].add(flightId to dep)
+        lightFlights = Array(schedule.nFlights) { id ->
+            LightFlight(
+                id,
+                schedule.from(id),
+                schedule.to(id),
+                schedule.dep(id),
+                schedule.arr(id),
+                schedule.price(id),
+            )
         }
-        for (fromA in timeOrdered) {
-            fromA.sortBy { (_, dep) -> dep }
-        }
-        val lightFlights = Array(timeOrdered.size) { from ->
-            val ids = timeOrdered[from]
-            Array(ids.size) {
-                val id = ids[it].first
-                LightFlight(
-                    id,
-                    schedule.to(id),
-                    schedule.dep(id),
-                    schedule.arr(id),
-                    schedule.price(id),
-                )
+
+        val timeOrdered = Array(schedule.nAirports) { mutableListOf<LightFlight>() }
+
+        val flightsFromTo = Array(schedule.nAirports) {
+            Array(schedule.nAirports) {
+                mutableListOf<LightFlight>()
             }
         }
-        this.timeOrdered = timeOrdered.map { arr -> arr.map { it.first }.toIntArray() }.toTypedArray()
-        this.lightFlights = lightFlights
-        this.deps = IntArray(schedule.nFlights) { schedule.dep(it) }
+        for (flightId in 0 until schedule.nFlights) {
+            val flight = lightFlights[flightId]
+            val from = flight.from
+            val to = flight.to
+            timeOrdered[from].add(flight)
+            flightsFromTo[from][to].add(flight)
+        }
+        for (fromA in timeOrdered) {
+            fromA.sortBy { it.dep }
+        }
+        for (fromA in flightsFromTo) {
+            for (toA in fromA) {
+                toA.sortBy { it.dep }
+            }
+        }
+        this.fromDeps = timeOrdered.map { arr -> arr.map { it.dep }.toIntArray() }.toTypedArray()
+        this.fromFlightsDepOrdered = timeOrdered.map { fromA -> fromA.toTypedArray() }.toTypedArray()
+        this.fromToDeps =
+            flightsFromTo.map { fromA -> fromA.map { toA -> toA.map { it.dep }.toIntArray() }.toTypedArray() }
+                .toTypedArray()
+        this.fromToFlightsDepOrdered =
+            flightsFromTo.map { fromA -> fromA.map { it.toTypedArray() }.toTypedArray() }.toTypedArray()
+        this.deps = IntArray(schedule.nFlights) { lightFlights[it].dep }
     }
 
     fun resolveCandidates(
@@ -42,14 +62,30 @@ class IndexedSchedule(
         startOffset: Int,
         endOffset: Int,
     ): List<LightFlight> {
-        val target = timeOrdered[fromId]
+        val target = fromDeps[fromId]
         val lo = binarySearch(0, target.size) {
-            deps[target[it]] >= startOffset
+            target[it] >= startOffset
         }
         val hi = binarySearch(0, target.size) {
-            deps[target[it]] > endOffset
+            target[it] > endOffset
         }
-        return lightFlights[fromId].asList().subList(lo, hi)
+        return fromFlightsDepOrdered[fromId].asList().subList(lo, hi)
+    }
+
+    fun resolveEndCandidates(
+        fromId: Int,
+        toId: Int,
+        startOffset: Int,
+        endOffset: Int,
+    ): List<LightFlight> {
+        val target = fromToDeps[fromId][toId]
+        val lo = binarySearch(0, target.size) {
+            target[it] >= startOffset
+        }
+        val hi = binarySearch(0, target.size) {
+            target[it] > endOffset
+        }
+        return fromToFlightsDepOrdered[fromId][toId].asList().subList(lo, hi)
     }
 
     companion object {

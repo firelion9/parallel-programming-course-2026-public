@@ -28,5 +28,5 @@ tasks.test {
 }
 
 application {
-    mainClass = "lab2.Main"
+    mainClass = "lab3.Stage1RunnerKt"
 }

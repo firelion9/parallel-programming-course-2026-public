@@ -1,6 +1,5 @@
 package lab3.searcher
 
-import java.util.PriorityQueue
 import kotlin.time.Duration.Companion.days
 
 class LinearSearcher(
@@ -17,51 +16,93 @@ class LinearSearcher(
         val fromId = schedule.airportId(from)
         val toId = schedule.airportId(to)
 
-        val out = SearchUtils.resultsPriorityQueue()
-        val found = LongArray(1)
+        val out = mutableListOf<FlightChain>()
+        val found = LongArray(2)
         dfs(
             fromId,
             day.days.inWholeMinutes.toInt(),
+            (day + 1).days.inWholeMinutes.toInt() - 1,
             toId,
             SearchUtils.MAX_CHANGES,
             out,
             found,
-            0,
-            1.days.inWholeMinutes.toInt() - 1
         )
-        return LightSearch(id, from, to, day, found[0], out.toList(), System.nanoTime() - start)
+        out.sortWith(SearchUtils.routeComparator)
+        if (out.size > SearchUtils.MAX_FLIGHTS) {
+            out.subList(SearchUtils.MAX_FLIGHTS, out.size).clear()
+        }
+        return LightSearch(
+            id,
+            from,
+            to,
+            day,
+            found[0],
+            out,
+            System.nanoTime() - start,
+            listOf(found[0] + found[1])
+        )
     }
 
     private fun dfs(
         id: Int,
-        time: Int,
+        minTime: Int,
+        maxTime: Int,
         to: Int,
         maxDepth: Int,
-        out: PriorityQueue<FlightChain>,
+        out: MutableList<FlightChain>,
         found: LongArray,
-        minWait: Int = SearchUtils.minOffset,
-        maxWait: Int = SearchUtils.maxOffset,
         stack: MutableList<LightFlight> = mutableListOf(),
         idStack: MutableList<Int> = mutableListOf(),
     ) {
-        if (id == to) {
-            out.add(FlightChain(stack.toList()))
-            if (out.size > SearchUtils.MAX_FLIGHTS) out.poll()
-            found[0] += 1
-            return
-        }
-        if (maxDepth <= 0) return
-        if (idStack.any { it == id }) return
+        found[1] += 1
 
         idStack.add(id)
-        val candidates = index.resolveCandidates(
-            id,
-            startOffset = time + minWait,
-            endOffset = time + maxWait,
-        )
+        val candidates = if (maxDepth == 1) {
+            index.resolveEndCandidates(
+                id,
+                to,
+                startOffset = minTime,
+                endOffset = maxTime,
+            )
+        } else {
+            index.resolveCandidates(
+                id,
+                startOffset = minTime,
+                endOffset = maxTime,
+            )
+        }
         for (lightFlight in candidates) {
+            if (lightFlight.to == to) {
+                stack.add(lightFlight)
+                val price = stack.sumOf { it.basePrice }
+                if (found[0] < SearchUtils.MAX_FLIGHTS * SearchUtils.MAX_FLIGHTS || price <= out[SearchUtils.MAX_FLIGHTS - 1].price) {
+                    out.add(FlightChain(stack.toList()))
+                    if (out.size >= SearchUtils.MAX_FLIGHTS * SearchUtils.MAX_FLIGHTS) {
+                        out.sortWith(SearchUtils.routeComparator)
+                        out.subList(SearchUtils.MAX_FLIGHTS, out.size).clear()
+                    }
+                }
+                stack.removeLast()
+
+                found[0] += 1
+                continue
+            }
+            if (maxDepth == 1 || lightFlight.to in idStack) {
+                found[1] += 1
+                continue
+            }
             stack.add(lightFlight)
-            dfs(lightFlight.to, lightFlight.arr, to, maxDepth - 1, out, found, stack = stack, idStack = idStack)
+            dfs(
+                lightFlight.to,
+                lightFlight.arr + SearchUtils.minOffset,
+                lightFlight.arr + SearchUtils.maxOffset,
+                to,
+                maxDepth - 1,
+                out,
+                found,
+                stack,
+                idStack,
+            )
             stack.removeLast()
         }
 

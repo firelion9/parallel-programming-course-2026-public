@@ -9,7 +9,8 @@ data class LightSearch(
     val day: Int,
     val routeCount: Long,
     val topRoutes: List<FlightChain>,
-    val nanoDuration: Long
+    val nanoDuration: Long,
+    val threadStats: List<Long>,
 ) {
     fun toSearch(index: IndexedSchedule): Search = Search(
         id,
