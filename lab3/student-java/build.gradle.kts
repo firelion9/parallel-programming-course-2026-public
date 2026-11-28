@@ -13,7 +13,7 @@ dependencies {
 }
 
 kotlin {
-    jvmToolchain(18)
+    jvmToolchain(21)
 }
 
 sourceSets {
@@ -28,5 +28,5 @@ tasks.test {
 }
 
 application {
-    mainClass = "lab3.Stage1RunnerKt"
+    mainClass = "lab3.Harness"
 }
